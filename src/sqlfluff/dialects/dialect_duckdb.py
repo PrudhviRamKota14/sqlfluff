@@ -1041,6 +1041,44 @@ class LambdaExpressionSegment(BaseSegment):
     )
 
 
+class ArrayAccessorSegment(postgres.ArrayAccessorSegment):
+    """An array accessor, e.g. [1], [1:4] or [1:4:2].
+
+    Unlike Postgres, a slice can have a step. When it does, `-` can stand in for
+    an omitted end, e.g. [:-:2].
+
+    https://duckdb.org/docs/stable/sql/functions/list#slicing
+    """
+
+    _bound = OneOf(
+        Ref("QualifiedNumericLiteralSegment"),
+        Ref("NumericLiteralSegment"),
+        Ref("ExpressionSegment"),
+    )
+
+    match_grammar = Bracketed(
+        OneOf(
+            _bound,
+            Sequence(
+                OneOf(_bound, optional=True),
+                Ref("SliceSegment"),
+                OneOf(
+                    _bound,
+                    # With a step the end can't be blank. `[: :2]` is valid, but
+                    # LT01 would close it up to `[::2]`, which DuckDB rejects.
+                    Sequence(
+                        OneOf(_bound, Ref("NegativeSegment")),
+                        Ref("SliceSegment"),
+                        _bound,
+                    ),
+                    optional=True,
+                ),
+            ),
+        ),
+        bracket_type="square",
+    )
+
+
 class ListComprehensionExpressionSegment(BaseSegment):
     """A list comprehension expression in duckdb.
 
